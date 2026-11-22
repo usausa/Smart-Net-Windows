@@ -56,6 +56,26 @@ public sealed class UpdateTargetActionTests
         });
     }
 
+    [Fact]
+    public void IgnoresNullPropertyName()
+    {
+        TestDispatcher.RunSta(static () =>
+        {
+            // Arrange
+            var action = new UpdateTargetAction();
+
+            // Act
+            var exception = Record.Exception(() =>
+            {
+                action.Attach(new TextBox());
+                Invoke(action);
+            });
+
+            // Assert
+            Assert.Null(exception);
+        });
+    }
+
     private sealed class Source
     {
         public string Text { get; set; } = string.Empty;

@@ -10,6 +10,7 @@ using Smart.Linq;
 using Smart.Mvvm.Messaging;
 
 [TypeConstraint(typeof(DependencyObject))]
+[RequiresUnreferencedCode("Uses GetRuntimeMethods to find method by name; method metadata may be trimmed.")]
 public sealed class ResolveMethodAction : TriggerAction<DependencyObject>
 {
     public static readonly DependencyProperty TargetObjectProperty = DependencyProperty.Register(
@@ -35,11 +36,12 @@ public sealed class ResolveMethodAction : TriggerAction<DependencyObject>
         set => SetValue(MethodNameProperty, value);
     }
 
-    private MethodInfo? cachedMethod;
+    private MethodInvoker? cachedInvoker;
+
+    private string cachedMethodName = string.Empty;
 
     private Type? cachedType;
 
-    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Target type is determined at runtime via XAML; callers must ensure the type is preserved")]
     protected override void Invoke(object parameter)
     {
         if (parameter is not ResolveEventArgs args)
@@ -54,20 +56,22 @@ public sealed class ResolveMethodAction : TriggerAction<DependencyObject>
             return;
         }
 
-        if ((cachedMethod is null) ||
+        if ((cachedInvoker is null) ||
             (cachedType != target.GetType()) ||
-            (cachedMethod.Name != methodName))
+            (cachedMethodName != methodName))
         {
-            cachedMethod = target.GetType().GetRuntimeMethods()
+            var methodInfo = target.GetType().GetRuntimeMethods()
                 .FirstOrDefault(methodName, static (m, s) => (m.Name == s) && (m.GetParameters().Length == 0));
-            if (cachedMethod is null)
+            if (methodInfo is null)
             {
                 return;
             }
 
+            cachedInvoker = MethodInvoker.Create(methodInfo);
+            cachedMethodName = methodName;
             cachedType = target.GetType();
         }
 
-        args.Result = cachedMethod.Invoke(target, null);
+        args.Result = cachedInvoker.Invoke(target);
     }
 }

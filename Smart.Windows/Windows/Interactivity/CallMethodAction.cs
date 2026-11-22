@@ -7,7 +7,10 @@ using System.Windows.Data;
 
 using Microsoft.Xaml.Behaviors;
 
+using Smart.Linq;
+
 [TypeConstraint(typeof(DependencyObject))]
+[RequiresUnreferencedCode("Uses GetRuntimeMethods to find method by name; method metadata may be trimmed.")]
 public sealed class CallMethodAction : TriggerAction<DependencyObject>
 {
     public static readonly DependencyProperty TargetObjectProperty = DependencyProperty.Register(
@@ -66,7 +69,9 @@ public sealed class CallMethodAction : TriggerAction<DependencyObject>
         set => SetValue(ConverterParameterProperty, value);
     }
 
-    private MethodInfo? cachedMethod;
+    private MethodInvoker? cachedInvoker;
+
+    private string cachedMethodName = string.Empty;
 
     private Type? cachedType;
 
@@ -74,7 +79,6 @@ public sealed class CallMethodAction : TriggerAction<DependencyObject>
 
     private bool cachedHasParameter;
 
-    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Target type is determined at runtime via XAML; callers must ensure the type is preserved")]
     protected override void Invoke(object parameter)
     {
         var target = TargetObject ?? AssociatedObject;
@@ -84,40 +88,42 @@ public sealed class CallMethodAction : TriggerAction<DependencyObject>
             return;
         }
 
-        var parameterType = MethodParameter?.GetType();
-        if ((cachedMethod is null) ||
+        var methodParameter = MethodParameter;
+        var parameterType = methodParameter?.GetType();
+        if ((cachedInvoker is null) ||
             (cachedType != target.GetType()) ||
-            (cachedMethod.Name != methodName) ||
+            (cachedMethodName != methodName) ||
             (cachedParameterType != parameterType))
         {
-            cachedMethod = target.GetType().GetRuntimeMethods().FirstOrDefault(m =>
-                (m.Name == methodName) &&
+            var methodInfo = target.GetType().GetRuntimeMethods().FirstOrDefault((methodName, methodParameter), static (m, s) =>
+                (m.Name == s.methodName) &&
                 ((m.GetParameters().Length == 0) ||
                  ((m.GetParameters().Length == 1) &&
-                  ((MethodParameter is null) ||
-                   m.GetParameters()[0].ParameterType.GetTypeInfo().IsAssignableFrom(MethodParameter.GetType().GetTypeInfo())))));
-            if (cachedMethod is null)
+                  ((s.methodParameter is null) ||
+                   m.GetParameters()[0].ParameterType.GetTypeInfo().IsAssignableFrom(s.methodParameter.GetType().GetTypeInfo())))));
+            if (methodInfo is null)
             {
                 return;
             }
 
+            cachedInvoker = MethodInvoker.Create(methodInfo);
+            cachedMethodName = methodName;
             cachedType = target.GetType();
             cachedParameterType = parameterType;
-            cachedHasParameter = cachedMethod.GetParameters().Length > 0;
+            cachedHasParameter = methodInfo.GetParameters().Length > 0;
         }
 
         if (cachedHasParameter)
         {
-            var methodParameter = MethodParameter;
             var converter = Converter;
             var argument = (methodParameter is not null) || this.IsSet(MethodParameterProperty)
                 ? methodParameter
                 : converter is not null ? converter.Convert(parameter, typeof(object), ConverterParameter, null) : parameter;
-            cachedMethod.Invoke(target, [argument]);
+            cachedInvoker.Invoke(target, argument);
         }
         else
         {
-            cachedMethod.Invoke(target, null);
+            cachedInvoker.Invoke(target);
         }
     }
 }

@@ -7,6 +7,7 @@ using System.Windows;
 using Microsoft.Xaml.Behaviors;
 
 [TypeConstraint(typeof(DependencyObject))]
+[RequiresUnreferencedCode("Uses GetMethod to find method by name; method metadata may be trimmed.")]
 public sealed class ClipboardSetDataAction : TriggerAction<DependencyObject>
 {
     public static readonly DependencyProperty TargetObjectProperty = DependencyProperty.Register(
@@ -42,11 +43,12 @@ public sealed class ClipboardSetDataAction : TriggerAction<DependencyObject>
         set => SetValue(FormatProperty, value);
     }
 
-    private MethodInfo? cachedMethod;
+    private MethodInvoker? cachedInvoker;
+
+    private string cachedMethodName = string.Empty;
 
     private Type? cachedType;
 
-    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Target type is determined at runtime via XAML; callers must ensure the type is preserved")]
     protected override void Invoke(object parameter)
     {
         var target = TargetObject;
@@ -56,19 +58,22 @@ public sealed class ClipboardSetDataAction : TriggerAction<DependencyObject>
             return;
         }
 
-        if ((cachedMethod is null) ||
+        if ((cachedInvoker is null) ||
             (cachedType != target.GetType()) ||
-            (cachedMethod.Name != methodName))
+            (cachedMethodName != methodName))
         {
-            cachedMethod = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public);
-            cachedType = target.GetType();
-            if (cachedMethod is null)
+            var methodInfo = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public);
+            if (methodInfo is null)
             {
                 return;
             }
+
+            cachedInvoker = MethodInvoker.Create(methodInfo);
+            cachedMethodName = methodName;
+            cachedType = target.GetType();
         }
 
-        var result = cachedMethod.Invoke(target, null);
+        var result = cachedInvoker.Invoke(target);
         if (result is null)
         {
             return;

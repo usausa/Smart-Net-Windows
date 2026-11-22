@@ -9,6 +9,7 @@ using Microsoft.Xaml.Behaviors;
 using Smart.Mvvm.Messaging;
 
 [TypeConstraint(typeof(DependencyObject))]
+[RequiresUnreferencedCode("Uses GetRuntimeProperty to find property by name; property metadata may be trimmed.")]
 public sealed class ResolvePropertyAction : TriggerAction<DependencyObject>
 {
     public static readonly DependencyProperty TargetObjectProperty = DependencyProperty.Register(
@@ -38,7 +39,6 @@ public sealed class ResolvePropertyAction : TriggerAction<DependencyObject>
 
     private Type? cachedType;
 
-    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Target type is determined at runtime via XAML; callers must ensure the type is preserved")]
     protected override void Invoke(object parameter)
     {
         if (parameter is not ResolveEventArgs args)
