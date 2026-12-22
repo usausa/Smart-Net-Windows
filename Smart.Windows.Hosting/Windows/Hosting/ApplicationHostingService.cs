@@ -1,6 +1,7 @@
 namespace Smart.Windows.Hosting;
 
 using System.Windows;
+using System.Windows.Threading;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -28,6 +29,8 @@ internal sealed class ApplicationHostingService<TApp> : BackgroundService
 #pragma warning disable CA1031
             try
             {
+                _ = Dispatcher.CurrentDispatcher;
+
                 var app = serviceProvider.GetRequiredService<TApp>();
                 using var registration = stoppingToken.Register(() => app.Dispatcher.InvokeAsync(app.Shutdown));
 

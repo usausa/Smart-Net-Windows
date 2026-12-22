@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Smart.Windows\Smart.Windows.csproj" />
     <ProjectReference Include="..\Smart.Windows.Extensions\Smart.Windows.Extensions.csproj" />
+    <ProjectReference Include="..\Smart.Windows.Hosting\Smart.Windows.Hosting.csproj" />
   </ItemGroup>
 
 </Project>
