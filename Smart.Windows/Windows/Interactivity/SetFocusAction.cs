@@ -2,6 +2,7 @@ namespace Smart.Windows.Interactivity;
 
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 using Microsoft.Xaml.Behaviors;
 
@@ -31,6 +32,19 @@ public sealed class SetFocusAction : TriggerAction<DependencyObject>
         {
             var fs = FocusManager.GetFocusScope(element);
             FocusManager.SetFocusedElement(fs, element);
+
+            if (!element.IsVisible || !element.IsEnabled)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => RetryFocus(fs, element));
+            }
+        }
+    }
+
+    private static void RetryFocus(DependencyObject scope, FrameworkElement element)
+    {
+        if (ReferenceEquals(FocusManager.GetFocusedElement(scope), element))
+        {
+            element.Focus();
         }
     }
 }

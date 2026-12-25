@@ -1,0 +1,138 @@
+namespace Smart.Windows.Interactivity;
+
+using System.ComponentModel;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Interop;
+using System.Windows.Media;
+
+public sealed class ValidationErrorFocusActionTests
+{
+    private static readonly MethodInfo InvokeMethod =
+        typeof(ValidationErrorFocusAction).GetMethod("Invoke", BindingFlags.Instance | BindingFlags.NonPublic, null, [typeof(object)], null)!;
+
+    private static HwndSource Show(FrameworkElement root)
+    {
+        var source = new HwndSource(new HwndSourceParameters { WindowStyle = 0 }) { RootVisual = root };
+        root.UpdateLayout();
+        return source;
+    }
+
+    private static T MarkInvalid<T>(T element, DependencyProperty property)
+        where T : FrameworkElement
+    {
+        var expression = element.SetBinding(property, new Binding(nameof(FrameworkElement.Tag)) { Source = element });
+        Validation.MarkInvalid(expression, new ValidationError(new ExceptionValidationRule(), expression));
+        return element;
+    }
+
+    private static TextBox InvalidTextBox() => MarkInvalid(new TextBox(), TextBox.TextProperty);
+
+    private static bool Invoke(DependencyObject element)
+    {
+        var action = new ValidationErrorFocusAction();
+        action.Attach(element);
+        var args = new CancelEventArgs();
+        InvokeMethod.Invoke(action, [args]);
+        return args.Cancel;
+    }
+
+    [Fact]
+    public void FocusesFirstInvalidElement()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var expected = InvalidTextBox();
+            var panel = new StackPanel { Children = { new TextBox(), expected, InvalidTextBox() } };
+            using var source = Show(panel);
+
+            // Act
+            var cancel = Invoke(panel);
+
+            // Assert
+            Assert.True(expected.IsKeyboardFocused);
+            Assert.True(cancel);
+        });
+    }
+
+    [Fact]
+    public void SkipsElementsNotFocusable()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var disabled = InvalidTextBox();
+            disabled.IsEnabled = false;
+            var hidden = new StackPanel { Visibility = Visibility.Collapsed, Children = { InvalidTextBox() } };
+            var textBlock = MarkInvalid(new TextBlock(), TextBlock.TextProperty);
+            var expected = InvalidTextBox();
+            var panel = new StackPanel { Children = { disabled, hidden, textBlock, expected } };
+            using var source = Show(panel);
+
+            // Act
+            Invoke(panel);
+
+            // Assert
+            Assert.True(expected.IsKeyboardFocused);
+        });
+    }
+
+    [Fact]
+    public void FocusesElementInsideTemplate()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var presenter = new ContentPresenter { ContentTemplate = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(TextBox)) } };
+            var panel = new StackPanel { Children = { presenter, InvalidTextBox() } };
+            using var source = Show(panel);
+            var expected = MarkInvalid((TextBox)VisualTreeHelper.GetChild(presenter, 0), TextBox.TextProperty);
+
+            // Act
+            var cancel = Invoke(panel);
+
+            // Assert
+            Assert.True(expected.IsKeyboardFocused);
+            Assert.True(cancel);
+        });
+    }
+
+    [Fact]
+    public void CancelsForElementInsideUnselectedTab()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var tabControl = new TabControl { Items = { new TabItem(), new TabItem { Content = InvalidTextBox() } }, SelectedIndex = 0 };
+            using var source = Show(tabControl);
+
+            // Act
+            var cancel = Invoke(tabControl);
+
+            // Assert
+            Assert.True(cancel);
+        });
+    }
+
+    [Fact]
+    public void IgnoresValidElements()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var textBox = new TextBox();
+            var panel = new StackPanel { Children = { textBox } };
+            using var source = Show(panel);
+
+            // Act
+            var cancel = Invoke(panel);
+
+            // Assert
+            Assert.False(textBox.IsKeyboardFocused);
+            Assert.False(cancel);
+        });
+    }
+}

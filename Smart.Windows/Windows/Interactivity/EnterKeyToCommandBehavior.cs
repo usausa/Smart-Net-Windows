@@ -1,6 +1,8 @@
 namespace Smart.Windows.Interactivity;
 
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 
 using Microsoft.Xaml.Behaviors;
@@ -52,12 +54,26 @@ public sealed class EnterKeyToCommandBehavior : Behavior<FrameworkElement>
 
         if (e.Key == Key.Enter)
         {
-            if (Command.CanExecute(CommandParameter))
+            if (!e.IsRepeat)
             {
-                Command.Execute(CommandParameter);
+                UpdateSource(e.OriginalSource as TextBox);
+
+                if (Command.CanExecute(CommandParameter))
+                {
+                    Command.Execute(CommandParameter);
+                }
             }
 
             e.Handled = true;
+        }
+    }
+
+    private static void UpdateSource(TextBox? textBox)
+    {
+        var expression = textBox?.GetBindingExpression(TextBox.TextProperty);
+        if (expression is { IsDirty: true, ParentBinding.UpdateSourceTrigger: not UpdateSourceTrigger.Explicit })
+        {
+            expression.UpdateSource();
         }
     }
 }

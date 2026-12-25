@@ -12,7 +12,7 @@ public sealed class ListBoxSingleSelectionBehavior : Behavior<ListBox>
         nameof(SelectedItem),
         typeof(object),
         typeof(ListBoxSingleSelectionBehavior),
-        new FrameworkPropertyMetadata(default, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
+        new FrameworkPropertyMetadata(default, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, HandleSelectedItemPropertyChanged));
 
     public object? SelectedItem
     {
@@ -31,6 +31,11 @@ public sealed class ListBoxSingleSelectionBehavior : Behavior<ListBox>
 
         AssociatedObject.SelectionMode = SelectionMode.Multiple;
         AssociatedObject.SelectionChanged += OnSelectionChanged;
+
+        if (SelectedItem is not null)
+        {
+            AssociatedObject.SelectedItem = SelectedItem;
+        }
     }
 
     protected override void OnDetaching()
@@ -43,9 +48,15 @@ public sealed class ListBoxSingleSelectionBehavior : Behavior<ListBox>
         base.OnDetaching();
     }
 
+    private static void HandleSelectedItemPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var behavior = (ListBoxSingleSelectionBehavior)d;
+        behavior.AssociatedObject?.SelectedItem = e.NewValue;
+    }
+
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is ListBox listBox)
+        if ((sender is ListBox listBox) && ReferenceEquals(e.OriginalSource, listBox))
         {
             if (e.AddedItems.Count > 0)
             {
