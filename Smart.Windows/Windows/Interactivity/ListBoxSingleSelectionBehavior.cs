@@ -1,6 +1,5 @@
 namespace Smart.Windows.Interactivity;
 
-using System.Collections;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -61,7 +60,9 @@ public sealed class ListBoxSingleSelectionBehavior : Behavior<ListBox>
             if (e.AddedItems.Count > 0)
             {
                 var target = e.AddedItems[0];
-                foreach (var item in new ArrayList(listBox.SelectedItems))
+                var items = new object[listBox.SelectedItems.Count];
+                listBox.SelectedItems.CopyTo(items, 0);
+                foreach (var item in items)
                 {
                     if (item != target)
                     {

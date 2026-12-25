@@ -35,17 +35,18 @@ public sealed class SetFocusAction : TriggerAction<DependencyObject>
 
             if (!element.IsVisible || !element.IsEnabled)
             {
-                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => RetryFocus(fs, element));
+                PostFocus(fs, element);
             }
         }
     }
 
-    private static void RetryFocus(DependencyObject scope, FrameworkElement element)
-    {
-        if (ReferenceEquals(FocusManager.GetFocusedElement(scope), element) && element.IsVisible && element.IsEnabled)
+    private static void PostFocus(DependencyObject scope, FrameworkElement element) =>
+        element.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            FocusManager.SetFocusedElement(scope, null);
-            element.Focus();
-        }
-    }
+            if (ReferenceEquals(FocusManager.GetFocusedElement(scope), element) && element.IsVisible && element.IsEnabled)
+            {
+                FocusManager.SetFocusedElement(scope, null);
+                element.Focus();
+            }
+        });
 }

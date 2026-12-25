@@ -14,49 +14,69 @@ public sealed class ValidationErrorFocusAction : TriggerAction<DependencyObject>
     protected override void Invoke(object parameter)
     {
         var root = AssociatedObject;
-        var elements = FindErrors(root);
-        if (elements.Count > 0)
+        var focused = FocusError(root, out var hasErrors);
+        if (!hasErrors)
         {
-            if (!FocusFirst(elements))
-            {
-                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FocusFirst(FindErrors(root)));
-            }
+            return;
+        }
 
-            if (parameter is CancelEventArgs args)
-            {
-                args.Cancel = true;
-            }
+        if (!focused)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new SendOrPostCallback(static x => FocusError((DependencyObject)x!, out _)), root);
+        }
+
+        if (parameter is CancelEventArgs args)
+        {
+            args.Cancel = true;
         }
     }
 
-    private static List<UIElement> FindErrors(DependencyObject root) =>
-        FindVisualChildren(root)
-            .Concat(root.FindChildren<UIElement>())
-            .Where(Validation.GetHasError)
-            .ToList();
-
-    private static bool FocusFirst(List<UIElement> elements)
+    private static bool FocusError(DependencyObject root, out bool hasErrors)
     {
-        var target = elements.Find(static x => x is { Focusable: true, IsEnabled: true, IsVisible: true });
+        hasErrors = false;
+        var target = FindTarget(root, false, ref hasErrors) ?? FindTarget(root, true, ref hasErrors);
         target?.Focus();
         return target is not null;
     }
 
-    private static IEnumerable<UIElement> FindVisualChildren(DependencyObject parent)
+    private static UIElement? FindTarget(DependencyObject parent, bool logical, ref bool hasErrors)
     {
-        var count = parent is Visual ? VisualTreeHelper.GetChildrenCount(parent) : 0;
-        for (var i = 0; i < count; i++)
+        if (logical && (parent is FrameworkElement or ContentElement))
         {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is UIElement element)
+            foreach (var child in LogicalTreeHelper.GetChildren(parent))
             {
-                yield return element;
-            }
-
-            foreach (var descendant in FindVisualChildren(child))
-            {
-                yield return descendant;
+                if ((child is DependencyObject obj) && (CheckTarget(obj, true, ref hasErrors) is { } target))
+                {
+                    return target;
+                }
             }
         }
+        else if (parent is Visual)
+        {
+            var count = VisualTreeHelper.GetChildrenCount(parent);
+            for (var i = 0; i < count; i++)
+            {
+                if (CheckTarget(VisualTreeHelper.GetChild(parent, i), logical, ref hasErrors) is { } target)
+                {
+                    return target;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static UIElement? CheckTarget(DependencyObject obj, bool logical, ref bool hasErrors)
+    {
+        if ((obj is UIElement element) && Validation.GetHasError(element))
+        {
+            hasErrors = true;
+            if (element is { Focusable: true, IsEnabled: true, IsVisible: true })
+            {
+                return element;
+            }
+        }
+
+        return FindTarget(obj, logical, ref hasErrors);
     }
 }

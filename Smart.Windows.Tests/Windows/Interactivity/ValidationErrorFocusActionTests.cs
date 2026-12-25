@@ -1,5 +1,6 @@
 namespace Smart.Windows.Interactivity;
 
+using System.Collections;
 using System.ComponentModel;
 using System.Reflection;
 using System.Windows;
@@ -105,6 +106,45 @@ public sealed class ValidationErrorFocusActionTests
     }
 
     [Fact]
+    public void FocusesElementOnlyInLogicalTree()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var expected = InvalidTextBox();
+            var host = new LogicalHost(expected);
+            using var source = Show(new StackPanel { Children = { host, expected } });
+
+            // Act
+            var cancel = Invoke(host);
+
+            // Assert
+            Assert.True(expected.IsKeyboardFocused);
+            Assert.True(cancel);
+        });
+    }
+
+    [Fact]
+    public void FocusesElementInsideVisualHostOnlyInLogicalTree()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var expected = InvalidTextBox();
+            var visual = new VisualHost(expected);
+            var host = new LogicalHost(visual);
+            using var source = Show(new StackPanel { Children = { host, visual } });
+
+            // Act
+            var cancel = Invoke(host);
+
+            // Assert
+            Assert.True(expected.IsKeyboardFocused);
+            Assert.True(cancel);
+        });
+    }
+
+    [Fact]
     public void FocusesElementEnabledAfterInvoke()
     {
         FocusThread.Run(static () =>
@@ -201,5 +241,71 @@ public sealed class ValidationErrorFocusActionTests
             Assert.False(textBox.IsKeyboardFocused);
             Assert.False(cancel);
         });
+    }
+
+    [Fact]
+    public void IgnoresItemsNotVisual()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var listBox = new ListBox { Items = { new DependencyObject() } };
+            using var source = Show(new StackPanel { Children = { listBox } });
+
+            // Act
+            var cancel = Invoke(listBox);
+
+            // Assert
+            Assert.False(cancel);
+        });
+    }
+
+    [Fact]
+    public void SearchesVisualTreeWithoutAllocation()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var panel = new StackPanel();
+            for (var i = 0; i < 100; i++)
+            {
+                panel.Children.Add(new TextBox());
+            }
+
+            panel.Children.Add(InvalidTextBox());
+            using var source = Show(panel);
+            for (var i = 0; i < 10; i++)
+            {
+                Invoke(panel);
+            }
+
+            // Act
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Invoke(panel);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            // Assert
+            Assert.InRange(allocated, 0, 999);
+        });
+    }
+
+    private sealed class LogicalHost(DependencyObject child) : FrameworkElement
+    {
+        protected override IEnumerator LogicalChildren => new[] { child }.GetEnumerator();
+    }
+
+    private sealed class VisualHost : UIElement
+    {
+        private readonly Visual child;
+
+        public VisualHost(Visual child)
+        {
+            this.child = child;
+            AddVisualChild(child);
+        }
+
+        protected override int VisualChildrenCount => 1;
+
+        protected override Visual GetVisualChild(int index) => child;
     }
 }

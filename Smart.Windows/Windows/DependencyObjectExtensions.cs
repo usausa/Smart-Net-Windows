@@ -1,7 +1,9 @@
 namespace Smart.Windows;
 
+using System.Collections;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 
 public static class DependencyObjectExtensions
 {
@@ -119,7 +121,7 @@ public static class DependencyObjectExtensions
                 }
             }
         }
-        else
+        else if ((obj is Visual) || (obj is Visual3D))
         {
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(obj); i++)
             {
@@ -131,18 +133,56 @@ public static class DependencyObjectExtensions
     public static IEnumerable<T> FindChildren<T>(this DependencyObject source)
         where T : DependencyObject
     {
-        foreach (var child in source.Children())
+        Stack<IEnumerator>? ancestors = null;
+        var children = GetChildren(source).GetEnumerator();
+        try
         {
-            if (child is T typedChild)
+            while (true)
             {
-                yield return typedChild;
-            }
+                if (children.MoveNext())
+                {
+                    if (children.Current is DependencyObject child)
+                    {
+                        if (child is T typedChild)
+                        {
+                            yield return typedChild;
+                        }
 
-            foreach (var descendant in child.FindChildren<T>())
-            {
-                yield return descendant;
+                        var descendants = GetChildren(child).GetEnumerator();
+                        ancestors ??= new Stack<IEnumerator>();
+                        ancestors.Push(children);
+                        children = descendants;
+                    }
+                }
+                else if (ancestors is { Count: > 0 })
+                {
+                    (children as IDisposable)?.Dispose();
+                    children = ancestors.Pop();
+                }
+                else
+                {
+                    yield break;
+                }
             }
         }
+        finally
+        {
+            (children as IDisposable)?.Dispose();
+            while (ancestors is { Count: > 0 })
+            {
+                (ancestors.Pop() as IDisposable)?.Dispose();
+            }
+        }
+    }
+
+    private static IEnumerable GetChildren(DependencyObject obj)
+    {
+        if ((obj is not FrameworkElement) && ((obj is Visual) || (obj is Visual3D)) && (VisualTreeHelper.GetChildrenCount(obj) > 0))
+        {
+            return obj.Children();
+        }
+
+        return LogicalTreeHelper.GetChildren(obj);
     }
 
     public static IEnumerable<T> FindChildren<T>(this DependencyObject source, Func<T, bool> predicate)
@@ -170,21 +210,31 @@ public static class DependencyObjectExtensions
     }
 
     public static T? FindChild<T>(this DependencyObject source)
-        where T : DependencyObject =>
-        source.FindChildren<T>().FirstOrDefault();
+        where T : DependencyObject
+    {
+        foreach (var child in GetChildren(source))
+        {
+            if ((child as DependencyObject)?.FindChildOrSelf<T>() is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
 
     public static T? FindChild<T>(this DependencyObject source, Func<T, bool> predicate)
         where T : DependencyObject =>
-        source.FindChildren<T>().FirstOrDefault(predicate);
+        source.FindChild<T, Func<T, bool>>(predicate, static (x, p) => p(x));
 
     public static T? FindChild<T, TState>(this DependencyObject source, TState state, Func<T, TState, bool> predicate)
         where T : DependencyObject
     {
-        foreach (var child in source.FindChildren<T>())
+        foreach (var child in GetChildren(source))
         {
-            if (predicate(child, state))
+            if ((child as DependencyObject)?.FindChildOrSelf(state, predicate) is { } found)
             {
-                return child;
+                return found;
             }
         }
 
