@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 public sealed class ValidationErrorFocusActionTests
 {
@@ -38,6 +39,9 @@ public sealed class ValidationErrorFocusActionTests
         InvokeMethod.Invoke(action, [args]);
         return args.Cancel;
     }
+
+    private static void ProcessQueue() =>
+        Dispatcher.CurrentDispatcher.Invoke(static () => { }, DispatcherPriority.Background);
 
     [Fact]
     public void FocusesFirstInvalidElement()
@@ -97,6 +101,69 @@ public sealed class ValidationErrorFocusActionTests
             // Assert
             Assert.True(expected.IsKeyboardFocused);
             Assert.True(cancel);
+        });
+    }
+
+    [Fact]
+    public void FocusesElementEnabledAfterInvoke()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var expected = InvalidTextBox();
+            var panel = new StackPanel { IsEnabled = false, Children = { new TextBox(), expected, InvalidTextBox() } };
+            using var source = Show(panel);
+
+            // Act
+            var cancel = Invoke(panel);
+            panel.IsEnabled = true;
+            ProcessQueue();
+
+            // Assert
+            Assert.True(expected.IsKeyboardFocused);
+            Assert.True(cancel);
+        });
+    }
+
+    [Fact]
+    public void IgnoresElementCorrectedAfterInvoke()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var corrected = InvalidTextBox();
+            var expected = InvalidTextBox();
+            var panel = new StackPanel { IsEnabled = false, Children = { corrected, expected } };
+            using var source = Show(panel);
+
+            // Act
+            Invoke(panel);
+            BindingOperations.ClearBinding(corrected, TextBox.TextProperty);
+            panel.IsEnabled = true;
+            ProcessQueue();
+
+            // Assert
+            Assert.True(expected.IsKeyboardFocused);
+        });
+    }
+
+    [Fact]
+    public void KeepsFocusMovedAfterInvoke()
+    {
+        FocusThread.Run(static () =>
+        {
+            // Arrange
+            var other = new TextBox();
+            var panel = new StackPanel { Children = { InvalidTextBox(), other } };
+            using var source = Show(panel);
+
+            // Act
+            Invoke(panel);
+            other.Focus();
+            ProcessQueue();
+
+            // Assert
+            Assert.True(other.IsKeyboardFocused);
         });
     }
 

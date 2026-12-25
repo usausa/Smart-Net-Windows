@@ -28,7 +28,7 @@ public sealed class SetFocusAction : TriggerAction<DependencyObject>
             return;
         }
 
-        if (!element.Focus())
+        if (!element.Focus() && !element.IsKeyboardFocusWithin)
         {
             var fs = FocusManager.GetFocusScope(element);
             FocusManager.SetFocusedElement(fs, element);
@@ -42,8 +42,9 @@ public sealed class SetFocusAction : TriggerAction<DependencyObject>
 
     private static void RetryFocus(DependencyObject scope, FrameworkElement element)
     {
-        if (ReferenceEquals(FocusManager.GetFocusedElement(scope), element))
+        if (ReferenceEquals(FocusManager.GetFocusedElement(scope), element) && element.IsVisible && element.IsEnabled)
         {
+            FocusManager.SetFocusedElement(scope, null);
             element.Focus();
         }
     }
