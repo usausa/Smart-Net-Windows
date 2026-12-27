@@ -81,6 +81,37 @@ public sealed class CallMethodActionTests
         public void Select(string text) => Received = text;
     }
 
+    private sealed class ParameterlessFirstTarget
+    {
+        public int ParameterlessCount { get; private set; }
+
+        public List<object?> Received { get; } = [];
+
+        public void Select() => ParameterlessCount++;
+
+        public void Select(string text) => Received.Add(text);
+    }
+
+    private sealed class ParameterFirstTarget
+    {
+        public int ParameterlessCount { get; private set; }
+
+        public object? Received { get; private set; }
+
+        public void Select(string text) => Received = text;
+
+        public void Select() => ParameterlessCount++;
+    }
+
+    private sealed class SpecificTarget
+    {
+        public string Called { get; private set; } = string.Empty;
+
+        public void Select(object argument) => Called = $"object {argument}";
+
+        public void Select(string text) => Called = $"string {text}";
+    }
+
     private sealed class NullConverter : IValueConverter
     {
         public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => null;
@@ -325,6 +356,142 @@ public sealed class CallMethodActionTests
         // Act
         action.MethodParameter = "text";
         Invoke(action, null);
+
+        // Assert
+        Assert.Same(argument, first);
+        Assert.Equal("text", target.Received);
+    }
+
+    [Fact]
+    public void PassesMethodParameterWhenParameterlessOverloadExists()
+    {
+        // Arrange
+        var target = new ParameterlessFirstTarget();
+        var action = new CallMethodAction
+        {
+            TargetObject = target,
+            MethodName = nameof(ParameterlessFirstTarget.Select),
+            MethodParameter = "text"
+        };
+
+        // Act
+        Invoke(action, null);
+
+        // Assert
+        Assert.Equal(["text"], target.Received);
+        Assert.Equal(0, target.ParameterlessCount);
+    }
+
+    [Fact]
+    public void PassesNullMethodParameterWhenParameterlessOverloadExists()
+    {
+        // Arrange
+        var target = new ParameterlessFirstTarget();
+        var action = new CallMethodAction
+        {
+            TargetObject = target,
+            MethodName = nameof(ParameterlessFirstTarget.Select),
+            MethodParameter = null
+        };
+
+        // Act
+        Invoke(action, new Argument());
+
+        // Assert
+        Assert.Equal([null], target.Received);
+        Assert.Equal(0, target.ParameterlessCount);
+    }
+
+    [Fact]
+    public void CallsParameterlessOverloadWhenArgumentIsNull()
+    {
+        // Arrange
+        var target = new ParameterFirstTarget();
+        var action = new CallMethodAction
+        {
+            TargetObject = target,
+            MethodName = nameof(ParameterFirstTarget.Select)
+        };
+
+        // Act
+        Invoke(action, null);
+
+        // Assert
+        Assert.Equal(1, target.ParameterlessCount);
+    }
+
+    [Fact]
+    public void IgnoresMethodWhenMethodParameterIsNotAssignable()
+    {
+        // Arrange
+        var target = new MethodTarget();
+        var action = new CallMethodAction
+        {
+            TargetObject = target,
+            MethodName = nameof(MethodTarget.InvokeInterface),
+            MethodParameter = "text"
+        };
+
+        // Act
+        Invoke(action, new Argument());
+
+        // Assert
+        Assert.False(target.InterfaceCalled);
+    }
+
+    [Fact]
+    public void CallsParameterlessOverloadWhenEventArgumentIsNotAssignable()
+    {
+        // Arrange
+        var target = new ParameterFirstTarget();
+        var action = new CallMethodAction
+        {
+            TargetObject = target,
+            MethodName = nameof(ParameterFirstTarget.Select)
+        };
+
+        // Act
+        Invoke(action, new Argument());
+
+        // Assert
+        Assert.Null(target.Received);
+        Assert.Equal(1, target.ParameterlessCount);
+    }
+
+    [Fact]
+    public void CallsMostSpecificOverload()
+    {
+        // Arrange
+        var target = new SpecificTarget();
+        var action = new CallMethodAction
+        {
+            TargetObject = target,
+            MethodName = nameof(SpecificTarget.Select)
+        };
+
+        // Act
+        Invoke(action, "text");
+
+        // Assert
+        Assert.Equal("string text", target.Called);
+    }
+
+    [Fact]
+    public void ResolvesAgainWhenEventArgumentTypeChanged()
+    {
+        // Arrange
+        var target = new OverloadTarget();
+        var argument = new Argument();
+        var action = new CallMethodAction
+        {
+            TargetObject = target,
+            MethodName = nameof(OverloadTarget.Select)
+        };
+        Invoke(action, argument);
+        var first = target.Received;
+
+        // Act
+        Invoke(action, "text");
 
         // Assert
         Assert.Same(argument, first);

@@ -3,6 +3,7 @@
   <PropertyGroup>
     <TargetFrameworks>net11.0-windows;net10.0-windows</TargetFrameworks>
     <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsTrimmable>true</IsTrimmable>
     <RootNamespace>Smart</RootNamespace>
   </PropertyGroup>

@@ -50,6 +50,7 @@ public sealed class LongPressBehavior : Behavior<UIElement>
         base.OnAttached();
 
         AssociatedObject.PreviewMouseLeftButtonDown += OnPressed;
+        AssociatedObject.PreviewMouseMove += OnMoved;
         AssociatedObject.PreviewMouseLeftButtonUp += OnReleased;
         AssociatedObject.LostMouseCapture += OnReleased;
         AssociatedObject.MouseLeave += OnReleased;
@@ -58,6 +59,7 @@ public sealed class LongPressBehavior : Behavior<UIElement>
     protected override void OnDetaching()
     {
         AssociatedObject.PreviewMouseLeftButtonDown -= OnPressed;
+        AssociatedObject.PreviewMouseMove -= OnMoved;
         AssociatedObject.PreviewMouseLeftButtonUp -= OnReleased;
         AssociatedObject.LostMouseCapture -= OnReleased;
         AssociatedObject.MouseLeave -= OnReleased;
@@ -82,6 +84,14 @@ public sealed class LongPressBehavior : Behavior<UIElement>
         timer.Stop();
         timer.Interval = Duration;
         timer.Start();
+    }
+
+    private void OnMoved(object sender, MouseEventArgs e)
+    {
+        if ((timer is { IsEnabled: true }) && !new Rect(AssociatedObject.RenderSize).Contains(e.GetPosition(AssociatedObject)))
+        {
+            timer.Stop();
+        }
     }
 
     private void OnReleased(object sender, MouseEventArgs e)

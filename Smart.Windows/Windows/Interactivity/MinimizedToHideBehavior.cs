@@ -10,6 +10,8 @@ public sealed class MinimizedToHideBehavior : Behavior<Window>
 {
     private readonly HwndSourceHook hook;
 
+    private WindowState lastState;
+
     public MinimizedToHideBehavior()
     {
         hook = WndProc;
@@ -17,18 +19,56 @@ public sealed class MinimizedToHideBehavior : Behavior<Window>
 
     protected override void OnAttached()
     {
-        AssociatedObject.SourceInitialized += SourceInitialized;
+        base.OnAttached();
+
+        lastState = AssociatedObject.WindowState;
+        AssociatedObject.SourceInitialized += OnSourceInitialized;
+        AssociatedObject.StateChanged += OnStateChanged;
+        AssociatedObject.IsVisibleChanged += OnIsVisibleChanged;
+        RegisterHook();
     }
 
     protected override void OnDetaching()
     {
-        AssociatedObject.SourceInitialized -= SourceInitialized;
+        AssociatedObject.SourceInitialized -= OnSourceInitialized;
+        AssociatedObject.StateChanged -= OnStateChanged;
+        AssociatedObject.IsVisibleChanged -= OnIsVisibleChanged;
         UnregisterHook();
+
+        base.OnDetaching();
     }
 
-    private void SourceInitialized(object? sender, EventArgs eventArgs)
+    private void OnSourceInitialized(object? sender, EventArgs e)
     {
         RegisterHook();
+    }
+
+    private void OnStateChanged(object? sender, EventArgs e)
+    {
+        if (AssociatedObject.WindowState == WindowState.Minimized)
+        {
+            AssociatedObject.Hide();
+        }
+        else
+        {
+            lastState = AssociatedObject.WindowState;
+        }
+    }
+
+    private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (AssociatedObject.IsVisible && (AssociatedObject.WindowState == WindowState.Minimized))
+        {
+            Dispatcher.InvokeAsync(Restore);
+        }
+    }
+
+    private void Restore()
+    {
+        if (AssociatedObject is { IsVisible: true, WindowState: WindowState.Minimized })
+        {
+            AssociatedObject.WindowState = lastState;
+        }
     }
 
     private void RegisterHook()
@@ -44,7 +84,7 @@ public sealed class MinimizedToHideBehavior : Behavior<Window>
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         // WM_SYSCOMMAND, SC_MINIMIZE
-        if ((msg == 0x0112) && (wParam.ToInt32() == 0xf020))
+        if ((msg == 0x0112) && ((wParam.ToInt64() & 0xfff0) == 0xf020))
         {
             AssociatedObject.Hide();
             handled = true;

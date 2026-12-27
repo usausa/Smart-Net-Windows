@@ -42,6 +42,40 @@ public sealed class ClipboardSetDataActionTests
         }
     }
 
+    private sealed class OverloadTarget
+    {
+        public string? Called { get; private set; }
+
+        public object? Copy(string value)
+        {
+            Called = value;
+            return null;
+        }
+
+        public object? Copy()
+        {
+            Called = "none";
+            return null;
+        }
+
+        public object? CopyValue(string value)
+        {
+            Called = value;
+            return null;
+        }
+    }
+
+    private sealed class MethodHost : DependencyObject
+    {
+        public bool Called { get; private set; }
+
+        public object? Copy()
+        {
+            Called = true;
+            return null;
+        }
+    }
+
     private static void Invoke(ClipboardSetDataAction action, object? parameter) =>
         InvokeMethod.Invoke(action, BindingFlags.DoNotWrapExceptions, null, [parameter], null);
 
@@ -50,6 +84,35 @@ public sealed class ClipboardSetDataActionTests
     {
         // Arrange
         var action = new ClipboardSetDataAction { TargetObject = new MethodTarget(), MethodName = null!, Format = DataFormats.Text };
+
+        // Act
+        var exception = Record.Exception(() => Invoke(action, null));
+
+        // Assert
+        Assert.Null(exception);
+    }
+
+    [Fact]
+    public void CallsMethodOfAssociatedObjectWhenTargetObjectIsNull()
+    {
+        // Arrange
+        var host = new MethodHost();
+        var action = new ClipboardSetDataAction { TargetObject = null, MethodName = nameof(MethodHost.Copy), Format = DataFormats.Text };
+        action.Attach(host);
+
+        // Act
+        Invoke(action, null);
+
+        // Assert
+        Assert.True(host.Called);
+    }
+
+    [Fact]
+    public void IgnoresMethodNotFoundInAssociatedObjectWhenTargetObjectIsNull()
+    {
+        // Arrange
+        var action = new ClipboardSetDataAction { TargetObject = null, MethodName = nameof(MethodTarget.CopyFirst), Format = DataFormats.Text };
+        action.Attach(new MethodHost());
 
         // Act
         var exception = Record.Exception(() => Invoke(action, null));
@@ -132,5 +195,34 @@ public sealed class ClipboardSetDataActionTests
 
         // Assert
         Assert.Equal("failed", exception.Message);
+    }
+
+    [Fact]
+    public void CallsParameterlessMethodWhenOverloaded()
+    {
+        // Arrange
+        var target = new OverloadTarget();
+        var action = new ClipboardSetDataAction { TargetObject = target, MethodName = nameof(OverloadTarget.Copy), Format = DataFormats.Text };
+
+        // Act
+        Invoke(action, null);
+
+        // Assert
+        Assert.Equal("none", target.Called);
+    }
+
+    [Fact]
+    public void IgnoresMethodWithParameter()
+    {
+        // Arrange
+        var target = new OverloadTarget();
+        var action = new ClipboardSetDataAction { TargetObject = target, MethodName = nameof(OverloadTarget.CopyValue), Format = DataFormats.Text };
+
+        // Act
+        var exception = Record.Exception(() => Invoke(action, null));
+
+        // Assert
+        Assert.Null(exception);
+        Assert.Null(target.Called);
     }
 }

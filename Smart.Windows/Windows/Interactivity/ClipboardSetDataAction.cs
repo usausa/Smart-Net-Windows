@@ -6,8 +6,10 @@ using System.Windows;
 
 using Microsoft.Xaml.Behaviors;
 
+using Smart.Linq;
+
 [TypeConstraint(typeof(DependencyObject))]
-[RequiresUnreferencedCode("Uses GetMethod to find method by name; method metadata may be trimmed.")]
+[RequiresUnreferencedCode("Uses GetRuntimeMethods to find method by name; method metadata may be trimmed.")]
 public sealed class ClipboardSetDataAction : TriggerAction<DependencyObject>
 {
     public static readonly DependencyProperty TargetObjectProperty = DependencyProperty.Register(
@@ -25,7 +27,7 @@ public sealed class ClipboardSetDataAction : TriggerAction<DependencyObject>
         typeof(string),
         typeof(ClipboardSetDataAction));
 
-    public object TargetObject
+    public object? TargetObject
     {
         get => GetValue(TargetObjectProperty);
         set => SetValue(TargetObjectProperty, value);
@@ -51,7 +53,7 @@ public sealed class ClipboardSetDataAction : TriggerAction<DependencyObject>
 
     protected override void Invoke(object parameter)
     {
-        var target = TargetObject;
+        var target = TargetObject ?? AssociatedObject;
         var methodName = MethodName;
         if (String.IsNullOrEmpty(methodName))
         {
@@ -62,7 +64,8 @@ public sealed class ClipboardSetDataAction : TriggerAction<DependencyObject>
             (cachedType != target.GetType()) ||
             (cachedMethodName != methodName))
         {
-            var methodInfo = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public);
+            var methodInfo = target.GetType().GetRuntimeMethods()
+                .FirstOrDefault(methodName, static (m, s) => (m.Name == s) && (m.GetParameters().Length == 0));
             if (methodInfo is null)
             {
                 return;

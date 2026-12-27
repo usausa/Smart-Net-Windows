@@ -139,4 +139,52 @@ public sealed class LongPressBehaviorTests
             Assert.Equal(0, count);
         });
     }
+
+    [Fact]
+    public void DoesNotExecuteCommandWhenMovedOutside()
+    {
+        TestDispatcher.RunSta(static () =>
+        {
+            // Arrange
+            var button = new Button { RenderSize = Size.Empty };
+            var count = 0;
+            Interaction.GetBehaviors(button).Add(new LongPressBehavior
+            {
+                Command = new DelegateCommand(() => count++),
+                Duration = TimeSpan.FromMilliseconds(50)
+            });
+
+            // Act
+            RaiseMouseButton(button, UIElement.PreviewMouseLeftButtonDownEvent);
+            RaiseMouse(button, UIElement.PreviewMouseMoveEvent);
+            TestDispatcher.ProcessUntil(static () => false, Wait);
+
+            // Assert
+            Assert.Equal(0, count);
+        });
+    }
+
+    [Fact]
+    public void ExecutesCommandWhenMovedInside()
+    {
+        TestDispatcher.RunSta(static () =>
+        {
+            // Arrange
+            var button = new Button { RenderSize = new Size(50, 50) };
+            var count = 0;
+            Interaction.GetBehaviors(button).Add(new LongPressBehavior
+            {
+                Command = new DelegateCommand(() => count++),
+                Duration = TimeSpan.FromMilliseconds(10)
+            });
+
+            // Act
+            RaiseMouseButton(button, UIElement.PreviewMouseLeftButtonDownEvent);
+            RaiseMouse(button, UIElement.PreviewMouseMoveEvent);
+            TestDispatcher.ProcessUntil(() => count > 0, Timeout);
+
+            // Assert
+            Assert.Equal(1, count);
+        });
+    }
 }

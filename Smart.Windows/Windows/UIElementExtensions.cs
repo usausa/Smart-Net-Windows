@@ -31,7 +31,11 @@ public static class UIElementExtensions
         var renderHeight = (int)(element.RenderSize.Height * scale);
 
         var renderTarget = new RenderTargetBitmap(renderWidth, renderHeight, 96, 96, PixelFormats.Pbgra32);
-        var sourceBrush = new VisualBrush(element);
+        var viewbox = VisualTreeHelper.GetTransform(element) is { } transform
+            ? transform.TransformBounds(new Rect(element.RenderSize))
+            : new Rect(element.RenderSize);
+        viewbox.Offset(VisualTreeHelper.GetOffset(element));
+        var sourceBrush = new VisualBrush(element) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = viewbox };
 
         var drawingVisual = new DrawingVisual();
         using (var drawingContext = drawingVisual.RenderOpen())

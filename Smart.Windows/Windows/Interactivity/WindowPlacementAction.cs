@@ -4,6 +4,8 @@ using System.Windows;
 
 using Microsoft.Xaml.Behaviors;
 
+using Smart.Windows.Internal;
+
 [TypeConstraint(typeof(Window))]
 public sealed class WindowPlacementAction : TriggerAction<Window>
 {
@@ -38,7 +40,7 @@ public sealed class WindowPlacementAction : TriggerAction<Window>
             return;
         }
 
-        var workingArea = SystemParameters.WorkArea;
+        var workingArea = WindowHelper.GetWorkArea(AssociatedObject);
         WindowPlacementHelper.UpdatePlacement(AssociatedObject, workingArea, Placement, Margin);
     }
 }

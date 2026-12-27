@@ -11,7 +11,8 @@ public sealed class CompareStateBehavior : Behavior<FrameworkElement>
     public static readonly DependencyProperty TargetObjectProperty = DependencyProperty.Register(
         nameof(TargetObject),
         typeof(FrameworkElement),
-        typeof(CompareStateBehavior));
+        typeof(CompareStateBehavior),
+        new PropertyMetadata(HandlePropertyChanged));
 
     public static readonly DependencyProperty BindingProperty = DependencyProperty.Register(
         nameof(Binding),
@@ -29,19 +30,19 @@ public sealed class CompareStateBehavior : Behavior<FrameworkElement>
         nameof(Expression),
         typeof(ICompareExpression),
         typeof(CompareStateBehavior),
-        new PropertyMetadata(CompareExpressions.Equal));
+        new PropertyMetadata(CompareExpressions.Equal, HandlePropertyChanged));
 
     public static readonly DependencyProperty TrueStateProperty = DependencyProperty.Register(
         nameof(TrueState),
         typeof(string),
         typeof(CompareStateBehavior),
-        new PropertyMetadata(string.Empty));
+        new PropertyMetadata(string.Empty, HandlePropertyChanged));
 
     public static readonly DependencyProperty FalseStateProperty = DependencyProperty.Register(
         nameof(FalseState),
         typeof(string),
         typeof(CompareStateBehavior),
-        new PropertyMetadata(string.Empty));
+        new PropertyMetadata(string.Empty, HandlePropertyChanged));
 
     public FrameworkElement? TargetObject
     {
@@ -79,6 +80,26 @@ public sealed class CompareStateBehavior : Behavior<FrameworkElement>
         set => SetValue(FalseStateProperty, value);
     }
 
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+
+        AssociatedObject.Loaded += OnLoaded;
+        if (AssociatedObject.IsLoaded)
+        {
+            UpdateState(false);
+        }
+    }
+
+    protected override void OnDetaching()
+    {
+        AssociatedObject.Loaded -= OnLoaded;
+
+        base.OnDetaching();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e) => UpdateState(false);
+
     private static void HandlePropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (e.OldValue == e.NewValue)
@@ -86,19 +107,18 @@ public sealed class CompareStateBehavior : Behavior<FrameworkElement>
             return;
         }
 
-        ((CompareStateBehavior)d).HandlePropertyChanged();
+        ((CompareStateBehavior)d).UpdateState(true);
     }
 
-    private void HandlePropertyChanged()
+    private void UpdateState(bool useTransitions)
     {
-        var target = TargetObject ?? AssociatedObject;
-        if (target is null)
+        if (AssociatedObject is null)
         {
             return;
         }
 
         var expression = Expression ?? CompareExpressions.Equal;
         var stateName = expression.Eval(Binding, Parameter) ? TrueState : FalseState;
-        VisualStateUtilities.GoToState(target, stateName, true);
+        VisualStateUtilities.GoToState(TargetObject ?? AssociatedObject, stateName, useTransitions);
     }
 }

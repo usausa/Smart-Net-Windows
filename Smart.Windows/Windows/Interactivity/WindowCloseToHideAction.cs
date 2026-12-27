@@ -22,12 +22,12 @@ public sealed class WindowCloseToHideAction : TriggerAction<Window>
 
     protected override void Invoke(object parameter)
     {
-        if (!Closable)
+        if (Closable || (parameter is not CancelEventArgs args))
         {
-            var args = (CancelEventArgs)parameter;
-            args.Cancel = true;
-
-            AssociatedObject.Hide();
+            return;
         }
+
+        args.Cancel = true;
+        AssociatedObject.Hide();
     }
 }
