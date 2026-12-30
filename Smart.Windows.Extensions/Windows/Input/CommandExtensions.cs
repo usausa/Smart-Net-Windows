@@ -5,7 +5,7 @@ using System.Windows.Input;
 
 public static class CommandExtensions
 {
-    public static IObservable<EventArgs> AsObservable(this ICommand command)
+    public static IObservable<EventArgs> ObserveCanExecute(this ICommand command)
     {
         return Observable.FromEvent<EventHandler, EventArgs>(
             h => (_, e) => h(e),
