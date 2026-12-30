@@ -14,7 +14,7 @@ public sealed class ScrollIntoOnChangedBehaviorTests
     private static void RaiseUnloaded(FrameworkElement element) =>
         element.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent, element));
 
-    private static ListBox CreateLoaded(List<object?> scrolled, ScrollIntoOnChangedBehavior behavior, ObservableCollection<string> items)
+    private static ListBox CreateLoaded(List<object?> scrolled, ScrollIntoOnChangedBehavior behavior, IEnumerable<string> items)
     {
         var listBox = ScrollRecorder.Create(scrolled);
         listBox.ItemsSource = items;
