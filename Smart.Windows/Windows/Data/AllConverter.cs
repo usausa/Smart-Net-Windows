@@ -1,9 +1,10 @@
 namespace Smart.Windows.Data;
 
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Data;
+
+using Smart.Windows.Internal;
 
 public sealed class AllConverter : IMultiValueConverter
 {
@@ -21,7 +22,12 @@ public sealed class AllConverter : IMultiValueConverter
 
         foreach (var value in values)
         {
-            if (!ConvertToBoolean(value, culture))
+            if (!BooleanHelper.TryConvert(value, culture, out var result))
+            {
+                return DependencyProperty.UnsetValue;
+            }
+
+            if (!result)
             {
                 return Invert ? BoxedTrue : BoxedFalse;
             }
@@ -32,8 +38,4 @@ public sealed class AllConverter : IMultiValueConverter
 
     public object?[] ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool ConvertToBoolean(object? value, CultureInfo culture) =>
-        value is bool boolValue ? boolValue : (value is not null) && System.Convert.ToBoolean(value, culture);
 }

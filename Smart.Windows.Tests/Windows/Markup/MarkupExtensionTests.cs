@@ -174,14 +174,14 @@ public sealed class ColorBlendExtensionTests
     public void ProvideValueProvidesColorBlendConverter()
     {
         // Arrange
-        var ext = new ColorBlendExtension { Color = Colors.Red, Raito = 0.5 };
+        var ext = new ColorBlendExtension { Color = Colors.Red, Ratio = 0.5 };
 
         // Act
         var converter = Assert.IsType<Data.ColorBlendConverter>(ext.ProvideValue(NullServiceProvider.Instance));
 
         // Assert
         Assert.Equal(Colors.Red, converter.Color);
-        Assert.Equal(0.5, converter.Raito);
+        Assert.Equal(0.5, converter.Ratio);
     }
 }
 

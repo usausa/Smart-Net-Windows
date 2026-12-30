@@ -22,6 +22,35 @@ public sealed class ConvertHelperTests
         Assert.Equal(123L, result);
     }
 
+    [Theory]
+    [InlineData(typeof(int), "123", 123)]
+    [InlineData(typeof(double), "1.5", 1.5)]
+    [InlineData(typeof(DayOfWeek), "Monday", DayOfWeek.Monday)]
+    public void StringIsConverted(Type targetType, string value, object expected)
+    {
+        // Act
+        var result = ConvertHelper.Convert(targetType, value);
+
+        // Assert
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData(typeof(int), "abc")]
+    [InlineData(typeof(int), "")]
+    [InlineData(typeof(int), "99999999999")]
+    [InlineData(typeof(bool), "abc")]
+    [InlineData(typeof(DayOfWeek), "abc")]
+    [InlineData(typeof(Guid), "abc")]
+    public void InvalidStringReturnsNull(Type targetType, string value)
+    {
+        // Act
+        var result = ConvertHelper.Convert(targetType, value);
+
+        // Assert
+        Assert.Null(result);
+    }
+
     [Fact]
     public void OverflowReturnsNull()
     {

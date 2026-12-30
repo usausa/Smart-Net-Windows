@@ -59,6 +59,40 @@ public sealed class AllConverterTests
         Assert.Equal(true, result);
     }
 
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    [InlineData(0.5, true)]
+    [InlineData("true", true)]
+    [InlineData("False", false)]
+    [InlineData(DayOfWeek.Monday, true)]
+    [InlineData(null, false)]
+    public void ConvertsValueToBoolean(object? value, bool expected)
+    {
+        // Arrange
+        var converter = new AllConverter();
+
+        // Act
+        var result = converter.Convert([true, value], typeof(bool), null, Culture);
+
+        // Assert
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void InvalidValueReturnsUnsetValue()
+    {
+        // Arrange
+        var converter = new AllConverter();
+
+        // Act & Assert
+        foreach (var value in new[] { "abc", string.Empty, 'A', DateTime.Today, DBNull.Value, new object() })
+        {
+            Assert.Equal(DependencyProperty.UnsetValue, converter.Convert([true, value], typeof(bool), null, Culture));
+            Assert.Equal(false, converter.Convert([false, value], typeof(bool), null, Culture));
+        }
+    }
+
     [Fact]
     public void UnsetValueReturnsUnsetValue()
     {

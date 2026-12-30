@@ -15,18 +15,18 @@ public static class ConvertHelper
             return value;
         }
 
-        if (value is string str)
-        {
-            var typeConverter = TypeDescriptor.GetConverter(targetType);
-            if (typeConverter.CanConvertFrom(typeof(string)))
-            {
-                return typeConverter.ConvertFromInvariantString(str);
-            }
-        }
-
 #pragma warning disable CA1031
         try
         {
+            if (value is string str)
+            {
+                var typeConverter = TypeDescriptor.GetConverter(targetType);
+                if (typeConverter.CanConvertFrom(typeof(string)))
+                {
+                    return typeConverter.ConvertFromInvariantString(str);
+                }
+            }
+
             return System.Convert.ChangeType(value, targetType, CultureInfo.CurrentCulture);
         }
         catch (Exception ex)

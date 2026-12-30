@@ -25,7 +25,7 @@ public static class BinaryExpressions
                     return left;
                 }
 
-                return EvalComparison(comparable.CompareTo(convertedValue), left, right);
+                return EvalComparison(comparable.CompareTo(convertedValue), left, convertedValue);
             }
 
             return left;

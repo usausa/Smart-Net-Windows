@@ -2,6 +2,7 @@ namespace Smart.Windows.Resolver;
 
 using Smart.Mvvm.Resolver;
 
+[Collection(nameof(ResolveProvider))]
 public sealed class ResolveExtensionTests : IDisposable
 {
     private readonly IServiceProvider original = ResolveProvider.Default.Provider;

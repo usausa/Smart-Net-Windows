@@ -10,8 +10,8 @@ public sealed class ColorBlendExtension : MarkupExtension
 {
     public Color Color { get; set; }
 
-    public double Raito { get; set; }
+    public double Ratio { get; set; }
 
     public override object ProvideValue(IServiceProvider serviceProvider) =>
-        new ColorBlendConverter { Color = Color, Raito = Raito };
+        new ColorBlendConverter { Color = Color, Ratio = Ratio };
 }

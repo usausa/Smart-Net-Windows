@@ -154,6 +154,34 @@ public sealed class BinaryExpressionsTests
     }
 
     [Fact]
+    public void MaxReturnsRightAsLeftType()
+    {
+        // Act & Assert
+        Assert.Equal(10, BinaryExpressions.Max.Eval(5, "10"));
+        Assert.Equal(10, BinaryExpressions.Max.Eval(5, 10L));
+        Assert.Equal(5, BinaryExpressions.Max.Eval(5, "1"));
+    }
+
+    [Fact]
+    public void MinReturnsRightAsLeftType()
+    {
+        // Act & Assert
+        Assert.Equal(1, BinaryExpressions.Min.Eval(5, "1"));
+        Assert.Equal(1, BinaryExpressions.Min.Eval(5, 1L));
+        Assert.Equal(5, BinaryExpressions.Min.Eval(5, "10"));
+    }
+
+    [Fact]
+    public void InvalidRightIsNotUsed()
+    {
+        // Act & Assert
+        Assert.Equal(5, BinaryExpressions.Max.Eval(5, "abc"));
+        Assert.Equal(5, BinaryExpressions.Min.Eval(5, "abc"));
+        Assert.Null(BinaryExpressions.Add.Eval(5, "abc"));
+        Assert.Null(BinaryExpressions.Sub.Eval(5, "abc"));
+    }
+
+    [Fact]
     public void MaxNullRightReturnsLeft()
     {
         // Act & Assert

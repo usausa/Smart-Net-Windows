@@ -16,10 +16,13 @@
 
 | Package | Note  |
 |-|-|
-| [![NuGet](https://img.shields.io/nuget/v/Usa.Smart.Windows.svg)](https://www.nuget.org/packages/Usa.Smart.Windows/) | Core libyrary |
-| [![NuGet](https://img.shields.io/nuget/v/Usa.Smart.Windows.Behaviors.svg)](https://www.nuget.org/packages/Usa.Smart.Windows.Behaviors/) | Behaivors |
+| [![NuGet](https://img.shields.io/nuget/v/Usa.Smart.Windows.svg)](https://www.nuget.org/packages/Usa.Smart.Windows/) | Core library |
 | [![NuGet](https://img.shields.io/nuget/v/Usa.Smart.Windows.Extensions.svg)](https://www.nuget.org/packages/Usa.Smart.Windows.Extensions/) | Extension helpers |
 | [![NuGet](https://img.shields.io/nuget/v/Usa.Smart.Windows.Hosting.svg)](https://www.nuget.org/packages/Usa.Smart.Windows.Hosting/) | Hosting helpers |
+
+## Notes
+
+* To start the app with `AddWpf<TApp>()`, write `Main` that builds and runs the host, set its class to `StartupObject` in the app project, and call `InitializeComponent()` in the constructor of `TApp`.
 
 ## Link
 
